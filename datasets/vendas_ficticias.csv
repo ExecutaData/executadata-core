@@ -1,0 +1,9 @@
+id_venda,data,cliente_id,produto,categoria,quantidade,preco_unitario,desconto_pct,valor_total,status_cliente
+1,2026-01-10,C001,Plano Pro,Assinatura,1,199.90,0,199.90,ativo
+2,2026-01-14,C002,Plano Basico,Assinatura,1,79.90,10,71.91,ativo
+3,2026-01-18,C003,Consultoria Setup,Servico,1,450.00,5,427.50,risco_churn
+4,2026-01-22,C004,Plano Pro,Assinatura,2,199.90,15,339.82,ativo
+5,2026-02-03,C005,Plano Basico,Assinatura,1,79.90,0,79.90,churn
+6,2026-02-11,C001,Add-on Relatorios,Add-on,1,49.90,0,49.90,ativo
+7,2026-02-19,C006,Plano Enterprise,Assinatura,1,599.00,20,479.20,ativo
+8,2026-02-25,C007,Plano Basico,Assinatura,1,79.90,25,59.92,risco_churn
