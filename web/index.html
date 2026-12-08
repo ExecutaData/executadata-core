@@ -3,138 +3,195 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ExecutaData — Fila de Ações</title>
-  <style>
-    body { font-family: Arial, sans-serif; background: #0f172a; color: #f8fafc; padding: 24px; max-width: 900px; margin: auto; }
-    .topo { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; }
-    .caixa-valor { background: #1e293b; padding: 16px 24px; border-radius: 10px; border: 1px solid #334155; }
-    .valor { font-size: 28px; font-weight: bold; color: #22c55e; }
-    .painel { background: #1e293b; padding: 20px; border-radius: 10px; margin-bottom: 20px; border: 1px solid #334155; }
-    .card { background: #1e293b; padding: 18px; border-radius: 10px; border: 1px solid #334155; margin-bottom: 14px; }
-    .explicacao { color: #cbd5e1; background: #0f172a; padding: 10px; border-radius: 6px; margin: 10px 0; font-size: 14px; }
-    textarea { width: 100%; min-height: 75px; background: #0f172a; color: #f8fafc; border: 1px solid #475569; border-radius: 6px; padding: 10px; margin-bottom: 10px; }
-    button { padding: 10px 16px; border-radius: 6px; border: none; font-weight: bold; cursor: pointer; margin-right: 8px; }
-    .btn-enviar { background: #22c55e; color: #052e16; }
-    .btn-descartar { background: #334155; color: #f8fafc; }
-    .status { color: #94a3b8; margin-bottom: 16px; font-size: 14px; }
-  </style>
+  <title>ExecutaData — Retenção Inteligente e Proteção de Margem</title>
+  <!-- Linha 7 (favicon no <head>) -->
+<link rel="icon" type="image/png" href="/ExecutaData_Gateway_Escuro.png" />
+
+<!-- Linha 17 (logótipo no topo) -->
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="topo">
-    <div>
-      <h1>Fila de Ações — Retenção</h1>
-      <p style="color:#94a3b8;">Envie sua planilha e aprove as mensagens</p>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <img src="/ExecutaData_Gateway_Escuro.png" alt="ExecutaData" class="brand-logo" />
+        <div>
+          <span class="brand-title">ExecutaData</span>
+          <span class="brand-subtitle">Motor de Retenção &amp; Margem Segura</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" id="btnModeloCsv" class="btn btn-ghost">
+          Baixar CSV modelo
+        </button>
+        <button type="button" id="btnExportarCsv" class="btn btn-ghost">
+          Exportar fila CSV
+        </button>
+        <button type="button" id="btnLimparFila" class="btn btn-danger">
+          Limpar fila
+        </button>
+      </div>
     </div>
-    <div class="caixa-valor">
-      <div style="font-size:13px; color:#94a3b8;">Valor Total Recuperável hoje</div>
-      <div class="valor" id="valorTotal">R$ 0,00</div>
-    </div>
-  </div>
+  </header>
 
-  <div class="painel">
-    <label><strong>1. Escolha a planilha CSV:</strong> </label>
-    <input type="file" id="arquivoCsv" accept=".csv" />
-    <br /><br />
-    <label><strong>2. Dias sem comprar:</strong> <input type="number" id="diasInatividade" value="15" min="1" style="width:70px; padding:4px;" /></label>
-  </div>
+  <main class="container main-layout">
+    <section class="panel upload-panel">
+      <div class="panel-header">
+        <div>
+          <h1>Importar base de vendas</h1>
+          <p>Envie o histórico de pedidos (.csv com vírgula ou ponto e vírgula) para priorizar clientes inativos por score RFM.</p>
+        </div>
+      </div>
 
-  <div class="status" id="status">Aguardando você escolher um arquivo CSV.</div>
-  <div id="listaCards"></div>
+      <form id="formAnalise" class="upload-grid">
+        <label for="csvFile" id="dropzone" class="dropzone">
+          <input type="file" id="csvFile" accept=".csv" hidden />
+          <span class="dropzone-title" id="fileLabel">Clique ou arraste sua planilha CSV aqui</span>
+          <span class="dropzone-hint">Colunas aceitas: id_pedido, data_compra, cliente_nome, produto, quantidade, preco_unitario (opcionais: cliente_telefone, custo_unitario)</span>
+        </label>
 
-  <script>
-    const API = "http://127.0.0.1:8000";
-    let clientes = [];
-    let arquivoAtual = null;
-
-    function formatarReal(num) {
-      return Number(num || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    }
-
-    function atualizarTopo() {
-      const soma = clientes.reduce((acc, c) => acc + Number(c.preco_oferta || 0), 0);
-      document.getElementById("valorTotal").textContent = "R$ " + formatarReal(soma);
-    }
-
-    function desenharCards() {
-      atualizarTopo();
-      const container = document.getElementById("listaCards");
-      container.innerHTML = "";
-
-      if (clientes.length === 0) {
-        container.innerHTML = "<p style='color:#94a3b8;'>Nenhum cliente na fila agora.</p>";
-        return;
-      }
-
-      clientes.forEach((c, indice) => {
-        const div = document.createElement("div");
-        div.className = "card";
-        div.innerHTML = `
-          <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-            <strong>${c.cliente_nome} (${c.dias_sem_comprar} dias sem comprar)</strong>
-            <strong>${c.desconto_sugerido_pct}% OFF — Oferta: R$ ${formatarReal(c.preco_oferta)}</strong>
+        <div class="params-box">
+          <div class="field">
+            <label for="diasInatividade">Inatividade mínima (dias)</label>
+            <input type="number" id="diasInatividade" value="30" min="1" max="365" required />
           </div>
-          <div class="explicacao">${c.explicacao}</div>
-          <textarea id="msg-${indice}">${c.mensagem_sugerida}</textarea>
-          <div>
-            <button class="btn-enviar" onclick="aprovar(${indice})">Aprovar e Enviar (WhatsApp)</button>
-            <button class="btn-descartar" onclick="descartar(${indice})">Descartar</button>
+
+          <div class="field">
+            <label for="margemMinima">Margem líquida mínima (%)</label>
+            <input type="number" id="margemMinima" value="20" min="0" max="95" step="1" required />
           </div>
-        `;
-        container.appendChild(div);
+
+          <button type="submit" id="btnAnalisar" class="btn btn-primary">
+            Processar e salvar fila
+          </button>
+        </div>
+      </form>
+
+      <div id="statusBar" class="status-bar hidden" role="status"></div>
+    </section>
+
+    <section class="kpis-grid" aria-label="Indicadores de retenção">
+      <article class="kpi-card">
+        <span class="kpi-label">Potencial em Fila</span>
+        <strong class="kpi-value" id="kpiPotencialValor">R$ 0,00</strong>
+        <span class="kpi-meta" id="kpiPotencialQtd">0 clientes aguardando ação</span>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Convertido Real</span>
+        <strong class="kpi-value text-success" id="kpiConvertidoValor">R$ 0,00</strong>
+        <span class="kpi-meta" id="kpiConvertidoQtd">0 vendas recuperadas</span>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Desconto / Margem Média</span>
+        <strong class="kpi-value" id="kpiDescontoMargem">0% / 0%</strong>
+        <span class="kpi-meta">Piso de rentabilidade protegido</span>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Último Lote Importado</span>
+        <strong class="kpi-value kpi-file" id="kpiUltimoLote">Nenhum lote</strong>
+        <span class="kpi-meta" id="kpiDataRef">Data de referência: —</span>
+      </article>
+    </section>
+
+    <section class="panel queue-panel">
+      <div class="queue-toolbar">
+        <div class="tabs" id="statusTabs">
+          <button type="button" class="tab active" data-status="">Todos</button>
+          <button type="button" class="tab" data-status="pendente">Pendentes</button>
+          <button type="button" class="tab" data-status="aprovada">Aprovadas</button>
+          <button type="button" class="tab" data-status="convertida">Convertidas</button>
+          <button type="button" class="tab" data-status="descartada">Descartadas</button>
+        </div>
+
+        <div class="filters">
+          <input type="search" id="buscaInput" class="input-control" placeholder="Filtrar cliente ou produto..." />
+          <select id="ordenacaoSelect" class="input-control">
+            <option value="rfm">Ordenar: Score RFM</option>
+            <option value="dias">Ordenar: Maior inatividade</option>
+            <option value="valor">Ordenar: Maior oferta</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="listaAcoes" class="actions-list"></div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+<script id="ed-auto-mapper">
+(function(){
+  const origFetch = window.fetch;
+  const labels = { cliente_nome: "Cliente (Nome, ID, CPF ou E-mail)", data_compra: "Data da Compra / Venda", preco_unitario: "Preco Unitario ou Valor Total" };
+  function pedirMapeamento(colunas, faltando){
+    return new Promise((resolve, reject) => {
+      const ov = document.createElement("div");
+      ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;";
+      const card = document.createElement("div");
+      card.style.cssText = "background:#0f172a;border:1px solid #334155;border-radius:12px;max-width:460px;width:100%;padding:22px;color:#f8fafc;font-family:sans-serif;";
+      card.innerHTML = "<h3 style=\"margin:0 0 8px;font-size:18px\">Mapear colunas da planilha</h3><p style=\"margin:0 0 16px;font-size:13px;color:#94a3b8\">Identifique qual coluna do seu arquivo corresponde a cada campo obrigatorio:</p>";
+      const selects = {};
+      faltando.forEach(campo => {
+        const wrap = document.createElement("div");
+        wrap.style.marginBottom = "12px";
+        const lb = document.createElement("label");
+        lb.textContent = labels[campo] || campo;
+        lb.style.cssText = "display:block;font-size:13px;margin-bottom:4px;color:#e2e8f0;";
+        const sel = document.createElement("select");
+        sel.style.cssText = "width:100%;padding:8px;border-radius:6px;background:#1e293b;color:#fff;border:1px solid #475569;";
+        colunas.forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = c; sel.appendChild(o); });
+        selects[campo] = sel;
+        wrap.appendChild(lb); wrap.appendChild(sel); card.appendChild(wrap);
       });
-    }
-
-    function descartar(indice) {
-      clientes.splice(indice, 1);
-      desenharCards();
-    }
-
-    function aprovar(indice) {
-      const c = clientes[indice];
-      const texto = encodeURIComponent(document.getElementById(`msg-${indice}`).value.trim());
-      const telefone = (c.cliente_telefone || "").replace(/\D/g, "");
-      const link = telefone
-        ? `https://wa.me/${telefone}?text=${texto}`
-        : `https://wa.me/?text=${texto}`;
-      window.open(link, "_blank");
-      clientes.splice(indice, 1);
-      desenharCards();
-    }
-
-    async function enviarPlanilha(file) {
-      const dias = document.getElementById("diasInatividade").value || 15;
-      const formData = new FormData();
-      formData.append("file", file);
-
-      document.getElementById("status").textContent = "Analisando planilha na API...";
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex;gap:10px;justify-content:flex-end;margin-top:18px;";
+      const btnCancel = document.createElement("button");
+      btnCancel.textContent = "Cancelar";
+      btnCancel.style.cssText = "padding:8px 14px;border-radius:6px;background:#334155;color:#fff;border:none;cursor:pointer;";
+      btnCancel.onclick = () => { ov.remove(); reject(new Error("Mapeamento cancelado.")); };
+      const btnOk = document.createElement("button");
+      btnOk.textContent = "Confirmar e processar";
+      btnOk.style.cssText = "padding:8px 16px;border-radius:6px;background:#2563eb;color:#fff;border:none;font-weight:600;cursor:pointer;";
+      btnOk.onclick = () => {
+        const res = {};
+        Object.keys(selects).forEach(k => res[k] = selects[k].value);
+        ov.remove(); resolve(res);
+      };
+      row.appendChild(btnCancel); row.appendChild(btnOk); card.appendChild(row); ov.appendChild(card); document.body.appendChild(ov);
+    });
+  }
+  window.fetch = async function(input, init){
+    const resp = await origFetch(input, init);
+    if (resp.status === 422 && typeof input === "string" && input.includes("/analisar")) {
+      const clone = resp.clone();
       try {
-        const res = await fetch(`${API}/analisar?dias_inatividade=${dias}`, {
-          method: "POST",
-          body: formData
-        });
-        const dados = await res.json();
-        if (!res.ok) throw new Error(dados.detail || "Erro na API");
-
-        clientes = dados.acoes || [];
-        document.getElementById("status").textContent =
-          `Pronto! Encontramos ${dados.total_clientes_risco} cliente(s) em risco.`;
-        desenharCards();
-      } catch (erro) {
-        document.getElementById("status").textContent =
-          "Não consegui falar com a API. Veja se o terminal da API ainda está aberto. (" + erro.message + ")";
-      }
+        const data = await clone.json();
+        if (data && data.code === "MAPEAMENTO_NECESSARIO") {
+          const escolha = await pedirMapeamento(data.colunas_planilha, data.faltando);
+          const novoInit = Object.assign({}, init || {});
+          const headers = new Headers(novoInit.headers || {});
+          headers.set("X-Mapeamento-Colunas", JSON.stringify(escolha));
+          novoInit.headers = headers;
+          return origFetch(input, novoInit);
+        }
+      } catch (e) {}
     }
-
-    document.getElementById("arquivoCsv").addEventListener("change", (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      arquivoAtual = file;
-      enviarPlanilha(file);
-    });
-
-    document.getElementById("diasInatividade").addEventListener("change", () => {
-      if (arquivoAtual) enviarPlanilha(arquivoAtual);
-    });
-  </script>
+    return resp;
+  };
+})();
+</script>
 </body>
 </html>
+
+
+
+
+
+

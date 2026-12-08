@@ -1,42 +1,23 @@
-# --- Python / Engine ---
+# Ambiente virtual e Python
 .venv/
 venv/
-env/
 __pycache__/
 *.py[cod]
 *$py.class
+
+# Banco de dados local e dados temporários
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Cache de testes e ferramentas
 .pytest_cache/
-.mypy_cache/
-.ruff_cache/
-*.egg-info/
-dist/
-build/
+.coverage
+htmlcov/
 
-# --- Node / React / Vite (Web) ---
-node_modules/
-web/dist/
-web/.vite/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# --- Variáveis de Ambiente e Segredos ---
-.env
-.env.local
-.env.*.local
-
-# --- Editores e IDEs ---
-.vscode/*
-!.vscode/extensions.json
-.idea/
-*.swp
-*.swo
-
-# --- Sistema Operacional (Windows / macOS) ---
+# Sistema operacional e editores
 .DS_Store
 Thumbs.db
-Desktop.ini
-
-# --- Logs e Dados Temporários ---
-*.log
-*.tmp
+.vscode/
+.idea/
