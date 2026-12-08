@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import json
 from pathlib import Path
 import sqlite3
 from typing import Any
@@ -30,6 +31,7 @@ def init_db() -> None:
                 margem_minima REAL NOT NULL,
                 total_clientes_risco INTEGER NOT NULL,
                 valor_total_recuperavel REAL NOT NULL,
+                colunas_json TEXT,
                 criado_em TEXT NOT NULL
             );
 
@@ -68,12 +70,32 @@ def init_db() -> None:
             except sqlite3.OperationalError:
                 pass
 
+        try:
+            conn.execute("ALTER TABLE lotes ADD COLUMN colunas_json TEXT;")
+        except sqlite3.OperationalError:
+            pass
+
+
+def _parse_colunas_json(raw: Any) -> list[str]:
+    if not raw:
+        return []
+    if isinstance(raw, list):
+        return [str(c) for c in raw if c]
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, list):
+            return [str(c) for c in parsed if c]
+    except (TypeError, ValueError):
+        pass
+    return []
+
 
 def salvar_lote_e_acoes(
     arquivo_nome: str,
     dias_inatividade: int,
     margem_minima: float,
     resultado: dict[str, Any],
+    colunas_detectadas: list[str] | None = None,
 ) -> dict[str, Any]:
     init_db()
     agora = datetime.now(timezone.utc).isoformat()
@@ -81,6 +103,8 @@ def salvar_lote_e_acoes(
     acoes_brutas = resultado.get("acoes") or []
     total_risco = int(resultado.get("total_clientes_risco", len(acoes_brutas)))
     valor_recuperavel = float(resultado.get("valor_total_recuperavel", 0.0))
+    cols_limpas = [str(c) for c in (colunas_detectadas or []) if c]
+    colunas_json = json.dumps(cols_limpas, ensure_ascii=False) if cols_limpas else None
 
     with get_connection() as conn:
         cursor = conn.execute(
@@ -92,9 +116,10 @@ def salvar_lote_e_acoes(
                 margem_minima,
                 total_clientes_risco,
                 valor_total_recuperavel,
+                colunas_json,
                 criado_em
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 arquivo_nome,
@@ -103,6 +128,7 @@ def salvar_lote_e_acoes(
                 margem_minima,
                 total_risco,
                 valor_recuperavel,
+                colunas_json,
                 agora,
             ),
         )
@@ -225,6 +251,7 @@ def salvar_lote_e_acoes(
         "data_referencia": data_ref,
         "total_clientes_risco": total_risco,
         "valor_total_recuperavel": valor_recuperavel,
+        "colunas_detectadas": cols_limpas,
         "acoes": acoes_salvas,
     }
 
@@ -280,8 +307,14 @@ def listar_fila(status: str | None = None, lote_id: int | None = None) -> dict[s
         if st in totais:
             totais[st] = {"qtd": int(r["qtd"]), "valor": round(float(r["soma"]), 2)}
 
+    lote_dict = dict(ultimo_lote) if ultimo_lote else None
+    colunas_detectadas = _parse_colunas_json(lote_dict.get("colunas_json")) if lote_dict else []
+    if lote_dict:
+        lote_dict["colunas"] = colunas_detectadas
+
     return {
-        "ultimo_lote": dict(ultimo_lote) if ultimo_lote else None,
+        "ultimo_lote": lote_dict,
+        "colunas_detectadas": colunas_detectadas,
         "totais": totais,
         "acoes": [dict(r) for r in rows],
     }
