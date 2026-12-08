@@ -1,9 +1,10 @@
-from engine.normalizador import normalizar_csv_bytes
 from contextlib import asynccontextmanager
+import json
 from pathlib import Path
-from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+
+from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -13,6 +14,12 @@ from engine.database import (
     limpar_fila,
     listar_fila,
     salvar_lote_e_acoes,
+)
+from engine.normalizador import (
+    ColunasNaoMapeadasError,
+    colunas_detectadas_ctx,
+    mapeamento_ctx,
+    normalizar_csv_bytes,
 )
 from engine.src.churn_detector import analisar_churn
 
@@ -37,6 +44,29 @@ app.add_middleware(
 )
 
 
+@app.middleware("http")
+async def _ed_map_mw(request: Request, call_next):
+    raw_map = request.headers.get("X-Mapeamento-Colunas")
+    token = mapeamento_ctx.set(json.loads(raw_map) if raw_map else None)
+    try:
+        return await call_next(request)
+    finally:
+        mapeamento_ctx.reset(token)
+
+
+@app.exception_handler(ColunasNaoMapeadasError)
+async def _ed_map_err(request: Request, exc: ColunasNaoMapeadasError):
+    return JSONResponse(
+        status_code=422,
+        content={
+            "code": "MAPEAMENTO_NECESSARIO",
+            "detail": str(exc),
+            "colunas_planilha": exc.colunas_planilha,
+            "faltando": exc.faltando,
+        },
+    )
+
+
 class AcaoPatch(BaseModel):
     status: str | None = None
     mensagem_sugerida: str | None = None
@@ -53,24 +83,31 @@ async def analisar_planilha(
     dias_inatividade: int = Query(default=30, ge=1, le=3650),
     margem_minima: float = Query(default=0.20, ge=0.0, le=0.95),
 ):
-    if not file.filename or not file.filename.lower().endswith(".csv"):
-        raise HTTPException(status_code=400, detail="Envie um arquivo .csv válido.")
+    if not file.filename or not file.filename.lower().endswith((".csv", ".xlsx", ".xls")):
+        raise HTTPException(status_code=400, detail="Envie um arquivo .csv ou .xlsx válido.")
 
-    conteudo = normalizar_csv_bytes(await file.read())
+    cols_capturadas: list[str] = []
+    ctx_token = colunas_detectadas_ctx.set(cols_capturadas)
     try:
+        conteudo = normalizar_csv_bytes(await file.read())
         resultado = analisar_churn(
             dados=conteudo,
             dias_inatividade=dias_inatividade,
             margem_minima=margem_minima,
         )
+    except ColunasNaoMapeadasError:
+        raise
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    finally:
+        colunas_detectadas_ctx.reset(ctx_token)
 
     return salvar_lote_e_acoes(
         arquivo_nome=file.filename,
         dias_inatividade=dias_inatividade,
         margem_minima=margem_minima,
         resultado=resultado,
+        colunas_detectadas=cols_capturadas,
     )
 
 
@@ -107,20 +144,3 @@ def servir_index():
 
 
 app.mount("/", StaticFiles(directory=str(WEB_DIR), html=True), name="web")
-import json as _json
-from fastapi import Request as _Req
-from fastapi.responses import JSONResponse as _JSONResp
-from engine.normalizador import ColunasNaoMapeadasError, mapeamento_ctx
-
-@app.middleware("http")
-async def _ed_map_mw(request: _Req, call_next):
-    raw_map = request.headers.get("X-Mapeamento-Colunas")
-    token = mapeamento_ctx.set(_json.loads(raw_map) if raw_map else None)
-    try:
-        return await call_next(request)
-    finally:
-        mapeamento_ctx.reset(token)
-
-@app.exception_handler(ColunasNaoMapeadasError)
-async def _ed_map_err(request: _Req, exc: ColunasNaoMapeadasError):
-    return _JSONResp(status_code=422, content={"code": "MAPEAMENTO_NECESSARIO", "detail": str(exc), "colunas_planilha": exc.colunas_planilha, "faltando": exc.faltando})

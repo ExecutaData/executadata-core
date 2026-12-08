@@ -1,13 +1,10 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ExecutaData — Retenção Inteligente e Proteção de Margem</title>
-  <!-- Linha 7 (favicon no <head>) -->
-<link rel="icon" type="image/png" href="/ExecutaData_Gateway_Escuro.png" />
-
-<!-- Linha 17 (logótipo no topo) -->
+  <link rel="icon" type="image/png" href="ExecutaData_Gateway_Escuro.png" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -18,14 +15,22 @@
   <header class="topbar">
     <div class="container topbar-inner">
       <div class="brand">
-        <img src="/ExecutaData_Gateway_Escuro.png" alt="ExecutaData" class="brand-logo" />
+        <img
+          src="ExecutaData_Gateway_Escuro.png"
+          alt="ExecutaData"
+          class="brand-logo"
+          onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22><rect width=%2240%22 height=%2240%22 rx=%228%22 fill=%22%231e293b%22/><text x=%2250%25%22 y=%2256%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 fill=%22%233b82f6%22 font-family=%22sans-serif%22 font-weight=%22700%22 font-size=%2216%22>ED</text></svg>';"
+        />
         <div>
           <span class="brand-title">ExecutaData</span>
           <span class="brand-subtitle">Motor de Retenção &amp; Margem Segura</span>
         </div>
       </div>
 
-      <div class="topbar-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
+      <div class="topbar-actions">
+        <button type="button" id="btnDashboard" class="btn btn-primary">
+          Dashboard da Planilha
+        </button>
         <button type="button" id="btnModeloCsv" class="btn btn-ghost">
           Baixar CSV modelo
         </button>
@@ -44,15 +49,15 @@
       <div class="panel-header">
         <div>
           <h1>Importar base de vendas</h1>
-          <p>Envie o histórico de pedidos (.csv com vírgula ou ponto e vírgula) para priorizar clientes inativos por score RFM.</p>
+          <p>Envie o histórico de pedidos (.csv ou .xlsx) para priorizar clientes inativos por score RFM.</p>
         </div>
       </div>
 
       <form id="formAnalise" class="upload-grid">
         <label for="csvFile" id="dropzone" class="dropzone">
-          <input type="file" id="csvFile" accept=".csv" hidden />
-          <span class="dropzone-title" id="fileLabel">Clique ou arraste sua planilha CSV aqui</span>
-          <span class="dropzone-hint">Colunas aceitas: id_pedido, data_compra, cliente_nome, produto, quantidade, preco_unitario (opcionais: cliente_telefone, custo_unitario)</span>
+          <input type="file" id="csvFile" accept=".csv,.xlsx,.xls" hidden />
+          <span class="dropzone-title" id="fileLabel">Clique ou arraste sua planilha CSV ou Excel aqui</span>
+          <span class="dropzone-hint">Aceita qualquer layout (.csv ou .xlsx) — reconhecimento automático ou mapeamento visual de colunas</span>
         </label>
 
         <div class="params-box">
@@ -75,30 +80,40 @@
       <div id="statusBar" class="status-bar hidden" role="status"></div>
     </section>
 
-    <section class="kpis-grid" aria-label="Indicadores de retenção">
-      <article class="kpi-card">
-        <span class="kpi-label">Potencial em Fila</span>
-        <strong class="kpi-value" id="kpiPotencialValor">R$ 0,00</strong>
-        <span class="kpi-meta" id="kpiPotencialQtd">0 clientes aguardando ação</span>
-      </article>
+    <section class="kpi-section" aria-label="Indicadores de retenção">
+      <div class="kpis-grid">
+        <article class="kpi-card kpi-risk">
+          <span class="kpi-label">Potencial em Fila</span>
+          <strong class="kpi-value text-warning" id="kpiPotencialValor">R$ 0,00</strong>
+          <span class="kpi-meta" id="kpiPotencialQtd">0 clientes aguardando ação</span>
+        </article>
 
-      <article class="kpi-card">
-        <span class="kpi-label">Convertido Real</span>
-        <strong class="kpi-value text-success" id="kpiConvertidoValor">R$ 0,00</strong>
-        <span class="kpi-meta" id="kpiConvertidoQtd">0 vendas recuperadas</span>
-      </article>
+        <article class="kpi-card kpi-conv">
+          <span class="kpi-label">Convertido Real</span>
+          <strong class="kpi-value text-success" id="kpiConvertidoValor">R$ 0,00</strong>
+          <span class="kpi-meta" id="kpiConvertidoQtd">0 vendas recuperadas • Taxa 0%</span>
+        </article>
 
-      <article class="kpi-card">
-        <span class="kpi-label">Desconto / Margem Média</span>
-        <strong class="kpi-value" id="kpiDescontoMargem">0% / 0%</strong>
-        <span class="kpi-meta">Piso de rentabilidade protegido</span>
-      </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Desconto / Margem Média</span>
+          <strong class="kpi-value" id="kpiDescontoMargem">0% / 0%</strong>
+          <span class="kpi-meta" id="kpiTicketMeta">Ticket médio: R$ 0,00</span>
+        </article>
 
-      <article class="kpi-card">
-        <span class="kpi-label">Último Lote Importado</span>
-        <strong class="kpi-value kpi-file" id="kpiUltimoLote">Nenhum lote</strong>
-        <span class="kpi-meta" id="kpiDataRef">Data de referência: —</span>
-      </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Último Lote Importado</span>
+          <strong class="kpi-value kpi-file" id="kpiUltimoLote">Nenhum lote</strong>
+          <span class="kpi-meta" id="kpiDataRef">Data de referência: —</span>
+        </article>
+      </div>
+
+      <div class="rfm-bar" id="rfmBar">
+        <span class="rfm-bar-title">Prioridade RFM:</span>
+        <button type="button" class="rfm-pill active" data-rfm="">Todos (0)</button>
+        <button type="button" class="rfm-pill" data-rfm="alta">Alta Prioridade ≥ 4.0 (0)</button>
+        <button type="button" class="rfm-pill" data-rfm="media">Média Prioridade 2.5–3.9 (0)</button>
+        <button type="button" class="rfm-pill" data-rfm="baixa">Baixa Prioridade &lt; 2.5 (0)</button>
+      </div>
     </section>
 
     <section class="panel queue-panel">
@@ -125,73 +140,48 @@
     </section>
   </main>
 
+  <div id="dashboardModal" class="ed-dash-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="dashTitle">
+    <div class="ed-dash-card">
+      <div class="ed-dash-header">
+        <div>
+          <h2 id="dashTitle">Dashboard da Planilha &amp; Dicionário de Colunas</h2>
+          <p id="dashSubtitle">Leitura dinâmica da base importada e tradução de colunas de qualquer layout.</p>
+        </div>
+        <button type="button" id="btnFecharDashboard" class="btn btn-ghost">Fechar</button>
+      </div>
+
+      <div class="ed-dash-kpis" id="dashKpis"></div>
+
+      <div class="ed-dash-grid">
+        <div class="ed-dash-box">
+          <h3>Dicionário de Colunas Detectadas</h3>
+          <p class="ed-dash-hint">Mostra os nomes reais lidos na planilha/API e a qual campo canônico eles correspondem, evitando ambiguidade.</p>
+          <div id="dashSchemaList" class="ed-schema-list"></div>
+        </div>
+
+        <div class="ed-dash-box">
+          <h3>Distribuição por Inatividade</h3>
+          <p class="ed-dash-hint">Agrupamento dos clientes da fila por tempo desde a última compra.</p>
+          <div id="dashInatividadeBars" class="ed-bar-list"></div>
+        </div>
+      </div>
+
+      <div class="ed-dash-grid">
+        <div class="ed-dash-box">
+          <h3>Top Produtos em Risco (por Oferta/Histórico)</h3>
+          <p class="ed-dash-hint">Itens com maior concentração de receita parada na fila atual.</p>
+          <div id="dashProdutosBars" class="ed-bar-list"></div>
+        </div>
+
+        <div class="ed-dash-box">
+          <h3>Funil de Execução da Fila</h3>
+          <p class="ed-dash-hint">Andamento operacional de cada status salvo no sistema.</p>
+          <div id="dashStatusBars" class="ed-bar-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="app.js"></script>
-<script id="ed-auto-mapper">
-(function(){
-  const origFetch = window.fetch;
-  const labels = { cliente_nome: "Cliente (Nome, ID, CPF ou E-mail)", data_compra: "Data da Compra / Venda", preco_unitario: "Preco Unitario ou Valor Total" };
-  function pedirMapeamento(colunas, faltando){
-    return new Promise((resolve, reject) => {
-      const ov = document.createElement("div");
-      ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;";
-      const card = document.createElement("div");
-      card.style.cssText = "background:#0f172a;border:1px solid #334155;border-radius:12px;max-width:460px;width:100%;padding:22px;color:#f8fafc;font-family:sans-serif;";
-      card.innerHTML = "<h3 style=\"margin:0 0 8px;font-size:18px\">Mapear colunas da planilha</h3><p style=\"margin:0 0 16px;font-size:13px;color:#94a3b8\">Identifique qual coluna do seu arquivo corresponde a cada campo obrigatorio:</p>";
-      const selects = {};
-      faltando.forEach(campo => {
-        const wrap = document.createElement("div");
-        wrap.style.marginBottom = "12px";
-        const lb = document.createElement("label");
-        lb.textContent = labels[campo] || campo;
-        lb.style.cssText = "display:block;font-size:13px;margin-bottom:4px;color:#e2e8f0;";
-        const sel = document.createElement("select");
-        sel.style.cssText = "width:100%;padding:8px;border-radius:6px;background:#1e293b;color:#fff;border:1px solid #475569;";
-        colunas.forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = c; sel.appendChild(o); });
-        selects[campo] = sel;
-        wrap.appendChild(lb); wrap.appendChild(sel); card.appendChild(wrap);
-      });
-      const row = document.createElement("div");
-      row.style.cssText = "display:flex;gap:10px;justify-content:flex-end;margin-top:18px;";
-      const btnCancel = document.createElement("button");
-      btnCancel.textContent = "Cancelar";
-      btnCancel.style.cssText = "padding:8px 14px;border-radius:6px;background:#334155;color:#fff;border:none;cursor:pointer;";
-      btnCancel.onclick = () => { ov.remove(); reject(new Error("Mapeamento cancelado.")); };
-      const btnOk = document.createElement("button");
-      btnOk.textContent = "Confirmar e processar";
-      btnOk.style.cssText = "padding:8px 16px;border-radius:6px;background:#2563eb;color:#fff;border:none;font-weight:600;cursor:pointer;";
-      btnOk.onclick = () => {
-        const res = {};
-        Object.keys(selects).forEach(k => res[k] = selects[k].value);
-        ov.remove(); resolve(res);
-      };
-      row.appendChild(btnCancel); row.appendChild(btnOk); card.appendChild(row); ov.appendChild(card); document.body.appendChild(ov);
-    });
-  }
-  window.fetch = async function(input, init){
-    const resp = await origFetch(input, init);
-    if (resp.status === 422 && typeof input === "string" && input.includes("/analisar")) {
-      const clone = resp.clone();
-      try {
-        const data = await clone.json();
-        if (data && data.code === "MAPEAMENTO_NECESSARIO") {
-          const escolha = await pedirMapeamento(data.colunas_planilha, data.faltando);
-          const novoInit = Object.assign({}, init || {});
-          const headers = new Headers(novoInit.headers || {});
-          headers.set("X-Mapeamento-Colunas", JSON.stringify(escolha));
-          novoInit.headers = headers;
-          return origFetch(input, novoInit);
-        }
-      } catch (e) {}
-    }
-    return resp;
-  };
-})();
-</script>
 </body>
 </html>
-
-
-
-
-
-
